@@ -128,9 +128,11 @@ function handlePhotoUpload(payload) {
     throw new Error("Format gambar Base64 tidak valid");
   }
 
-  const ext = match[1] === "jpeg" ? "jpg" : match[1];
+  const rawType = match[1].toLowerCase();
+  const ext = rawType === "jpeg" ? "jpg" : rawType;
+  const mimeType = ext === "jpg" ? "image/jpeg" : "image/" + ext;
   const base64Data = match[2];
-  const decodedBlob = Utilities.newBlob(Utilities.base64Decode(base64Data), "image/" + ext);
+  const decodedBlob = Utilities.newBlob(Utilities.base64Decode(base64Data), mimeType);
   
   const labelSlot = getSlotLabel(slotKey);
   const fileName = `${unitId}_${labelSlot}_${Utilities.formatDate(new Date(), "GMT+8", "yyyyMMdd_HHmmss")}.${ext}`;
