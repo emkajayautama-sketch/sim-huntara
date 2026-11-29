@@ -30,10 +30,12 @@
   const gdriveSync = {
     getWebhookUrl() {
       const stored = localStorage.getItem(STORAGE_KEY_WEBHOOK);
-      if (stored && stored.includes('AKfycbxDYf')) {
+      if (stored && (stored.includes('AKfycbxDYf') || stored.includes('AKfycbyPfb'))) {
         localStorage.removeItem(STORAGE_KEY_WEBHOOK);
       }
-      return localStorage.getItem(STORAGE_KEY_WEBHOOK) || (window.app && window.app.state && window.app.state.settings && window.app.state.settings.webhookUrl) || DEFAULT_WEBHOOK_URL;
+      const settingsUrl = window.app && window.app.state && window.app.state.settings && window.app.state.settings.webhookUrl;
+      const validSettingsUrl = (settingsUrl && !settingsUrl.includes('AKfycbxDYf') && !settingsUrl.includes('AKfycbyPfb')) ? settingsUrl : '';
+      return localStorage.getItem(STORAGE_KEY_WEBHOOK) || validSettingsUrl || DEFAULT_WEBHOOK_URL;
     },
 
     setWebhookUrl(url) {
@@ -86,7 +88,7 @@
               if (driveMatch && driveMatch[1]) {
                 val = 'https://lh3.googleusercontent.com/d/' + driveMatch[1];
               }
-              if (val !== u[k]) {
+              if (val !== u[k] && !String(u[k] || '').startsWith('data:image/')) {
                 u[k] = val;
                 changed = true;
               }
@@ -107,6 +109,10 @@
         if (updatedCount > 0) {
           if (window.app.saveState) await window.app.saveState(`Menerima ${updatedCount} pembaruan foto/unit dari Google Sheets`, true);
           if (window.app.renderAll) window.app.renderAll();
+          const modalRoot = document.getElementById('modalRoot');
+          if (window._quickPhotoUnitId && modalRoot && modalRoot.innerHTML.trim() !== '' && window.app.renderQuickPhotoModalContent) {
+            window.app.renderQuickPhotoModalContent();
+          }
           if (!isSilent && window.app.showToast) {
             window.app.showToast(`🎯 Berhasil! ${updatedCount} foto/unit terbaru masuk dari Google Spreadsheet!`, 'success');
           }

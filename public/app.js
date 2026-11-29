@@ -720,9 +720,17 @@
         ? data.users
         : (JSON.parse(localStorage.getItem('sim_huntara_users') || 'null') || [...DEFAULT_USERS]);
       if (data.serverInfo) state.serverInfo = data.serverInfo;
-      // Auto-pull dari Google Spreadsheet Webhook saat aplikasi dibuka
+      // Auto-pull dari Google Spreadsheet Webhook saat aplikasi dibuka & setiap 10 detik
       if (window.gdriveSync && typeof window.gdriveSync.pullFromWebhook === 'function') {
         setTimeout(() => window.gdriveSync.pullFromWebhook(true), 800);
+        if (!window._webhookPollStarted) {
+          window._webhookPollStarted = true;
+          setInterval(() => {
+            if (window.gdriveSync && typeof window.gdriveSync.pullFromWebhook === 'function') {
+              window.gdriveSync.pullFromWebhook(true);
+            }
+          }, 10000);
+        }
       }
 
       // Sinkronkan DEFAULT_VENDORS agar vendor resmi (seperti CV. MBAY INDAH) selalu ada
@@ -6360,6 +6368,9 @@
       u.kantungFoto = [];
     }
     renderQuickPhotoModalContent();
+    if (window.gdriveSync && typeof window.gdriveSync.pullFromWebhook === 'function') {
+      window.gdriveSync.pullFromWebhook(true);
+    }
   }
 
   function renderQuickPhotoModalContent() {
@@ -6590,7 +6601,10 @@
             <div style="font-size:12px;color:#64748b;">
               ✨ Foto otomatis dibubuhi Watermark BNPB, GPS Satelit, Tanggal &amp; tersimpan di Galeri HP &amp; Sistem.
             </div>
-            <div style="display:flex;gap:8px;">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-success btn-sm" onclick="window.app.syncUnitPhotosToWebhook('${escapeHtml(u.id)}')">
+                ☁️ Sinkronkan ke Laptop &amp; Drive
+              </button>
               <button type="button" class="btn btn-outline btn-sm" onclick="window.app.exportSingleUnitPhotos('${escapeHtml(u.id)}')">
                 📤 Kirim Foto ke Laptop
               </button>
@@ -6644,6 +6658,38 @@
       renderAll();
     };
     reader.readAsDataURL(file);
+  }
+
+  async function syncUnitPhotosToWebhook(unitId) {
+    const u = state.units.find(x => x.id === unitId);
+    if (!u) return;
+    if (!window.gdriveSync || typeof window.gdriveSync.sendPhotoToWebhook !== 'function') {
+      showToast('❌ Modul Google Sync belum siap.', 'error');
+      return;
+    }
+    const localSlots = DOC_SLOTS.filter(s => u[s.key] && String(u[s.key]).startsWith('data:image/'));
+    if (localSlots.length === 0) {
+      showToast('🔄 Tidak ada foto lokal baru, menarik pembaruan dari Google...', 'info');
+      await window.gdriveSync.pullFromWebhook(false);
+      return;
+    }
+    showToast(`☁️ Mengirim ${localSlots.length} foto ke Google Drive & Laptop...`, 'info');
+    let sent = 0;
+    for (const s of localSlots) {
+      const ok = await window.gdriveSync.sendPhotoToWebhook({
+        action: 'upload_photo',
+        unitId: u.id,
+        slotKey: s.key,
+        dataUrl: u[s.key],
+        recipientName: u.nama,
+        desa: u.desa,
+        kecamatan: u.kecamatan,
+        progressPercent: u.progres
+      });
+      if (ok) sent++;
+      await new Promise(r => setTimeout(r, 350));
+    }
+    showToast(`✅ ${sent}/${localSlots.length} foto berhasil dikirim ke Google Drive & Laptop!`, 'success');
   }
 
   async function snapOrUploadToLocker(unitId, inputEl) {
@@ -7102,6 +7148,7 @@
     renderQuickPhotoModalContent,
     detectDeviceGpsForUnit,
     snapOrUploadToSlot,
+    syncUnitPhotosToWebhook,
     snapOrUploadToLocker,
     assignLockerPhotoToStage,
     assignLockerPhotoToSlot,
