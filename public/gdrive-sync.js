@@ -130,18 +130,48 @@
       if (!url || !payload || !payload.dataUrl) return false;
       try {
         console.log('[Webhook] Mengirim foto ke Google Sheets & Drive...', payload.unitId, payload.slotKey);
-        await fetch(url, {
-          method: 'POST',
-          mode: 'no-cors',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(payload)
-        });
         if (window.app && window.app.showToast) {
-          window.app.showToast('☁️ Foto terkirim otomatis ke Google Spreadsheet & Drive!', 'success');
+          window.app.showToast('⏳ Mengirim foto ke Google Drive & Spreadsheet...', 'info');
         }
-        return true;
+        try {
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload)
+          });
+          if (res.ok) {
+            const json = await res.json();
+            if (json && json.status === 'success') {
+              if (window.app && window.app.showToast) {
+                window.app.showToast('☁️ Foto berhasil masuk ke Google Spreadsheet & Drive!', 'success');
+              }
+              return true;
+            }
+            console.warn('[Webhook] Error dari Apps Script:', json);
+            if (window.app && window.app.showToast) {
+              window.app.showToast('❌ Gagal simpan ke Google Sheet: ' + (json && json.message ? json.message : 'Error'), 'error');
+            }
+            return false;
+          }
+        } catch (corsErr) {
+          // Fallback ke mode no-cors jika browser memblokir redirect CORS
+          await fetch(url, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload)
+          });
+          if (window.app && window.app.showToast) {
+            window.app.showToast('☁️ Foto terkirim ke Google Spreadsheet & Drive!', 'success');
+          }
+          return true;
+        }
+        return false;
       } catch (err) {
         console.warn('[Webhook] Gagal kirim ke Google Apps Script:', err);
+        if (window.app && window.app.showToast) {
+          window.app.showToast('❌ Gagal kirim foto ke Google Sheet (cek koneksi internet).', 'error');
+        }
         return false;
       }
     },

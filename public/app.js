@@ -5272,6 +5272,18 @@
     const url = await uploadImageFile(inputEl.files[0], `bnba${u.noBnba}_${field}`);
     u[field] = url;
     renderUnitModalContent();
+    if (url && String(url).startsWith('data:image/') && window.gdriveSync && typeof window.gdriveSync.sendPhotoToWebhook === 'function') {
+      window.gdriveSync.sendPhotoToWebhook({
+        action: 'upload_photo',
+        unitId: u.id,
+        slotKey: field,
+        dataUrl: url,
+        recipientName: u.nama,
+        desa: u.desa,
+        kecamatan: u.kecamatan,
+        progressPercent: u.progres
+      });
+    }
   }
 
   function setModalUnitProgress(prog) {
@@ -6642,8 +6654,10 @@
 
       await saveState(`Foto ${stageLabel} dipasang pada #${u.noBnba} ${u.nama}`);
       showToast(`✅ Foto ${stageLabel} berhasil dipasang!`, 'success');
+      renderQuickPhotoModalContent();
+      renderAll();
       if (window.gdriveSync && typeof window.gdriveSync.sendPhotoToWebhook === 'function') {
-        window.gdriveSync.sendPhotoToWebhook({
+        await window.gdriveSync.sendPhotoToWebhook({
           action: 'upload_photo',
           unitId: u.id,
           slotKey: slot,
@@ -6654,8 +6668,6 @@
           progressPercent: u.progres
         });
       }
-      renderQuickPhotoModalContent();
-      renderAll();
     };
     reader.readAsDataURL(file);
   }
